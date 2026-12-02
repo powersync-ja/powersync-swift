@@ -1,10 +1,13 @@
 # Changelog
 
+## 1.17.2 (unreleased)
+
+- Enable `PRAGMA recursive_triggers` on all connections, matching the other PowerSync SDKs.
+  `REPLACE` statements now run `DELETE` triggers for the rows they replace.
+
 ## 1.17.1
 
 - Fix `disconnect()` leaving connected and downloading set to true when a sync iteration is cancelled while processing a line ([#212](https://github.com/powersync-ja/powersync-swift/issues/212)).
-- Enable `PRAGMA recursive_triggers` on all connections, matching the other PowerSync SDKs.
-  `REPLACE` statements now run `DELETE` triggers for the rows they replace.
 
 ## 1.17.0
 
