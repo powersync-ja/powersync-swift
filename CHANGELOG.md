@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.17.2 (unreleased)
+## 1.17.2
 
 - Enable `PRAGMA recursive_triggers` on all connections, matching the other PowerSync SDKs.
   `REPLACE` statements now run `DELETE` triggers for the rows they replace.
