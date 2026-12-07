@@ -37,20 +37,20 @@ public struct Table: TableProtocol, Encodable {
     public let options: TableOptions
     public let viewNameOverride: String?
 
-    /// Marks this table as a direct, managed table.
+    /// Marks this table as a managed table.
     ///
     /// Enabling this flag makes PowerSync store data directly as SQLite rows instead of using an
     /// intermediate view around a JSON store.
     ///
     /// The table is still managed by the PowerSync SDK, which is responsible for creating, altering
     /// and dropping them.
-    /// You can query raw tables like JSON-based tables, and mutations are consistently tracked as
+    /// You can query managed tables like managed views, and mutations are consistently tracked as
     /// pending uploads.
     /// For more information on managed tables, see [the documentation](https://docs.powersync.com/client-sdks/advanced/performance-optimization#managed-views-vs-managed-tables).
     ///
-    /// Direct tables can't use a view name override.
+    /// Managed tables can't use a view name override.
     ///
-    /// Direct tables are currently in alpha.
+    /// Managed tables are currently in beta.
     public let direct: Bool
 
     public var localOnly: Bool {
@@ -238,6 +238,6 @@ public enum TableError: Error {
     case metadataForLocalTable(tableName: String)
     /// Local-only tables can't enable ``Table/trackPreviousValues`` because no updates are tracked for those tables at all.
     case trackPreviousForLocalTable(tableName: String)
-    /// Direct tables don't use views and can't use view name overrides.
+    /// Managed tables don't use views and can't use view name overrides.
     case directTableWithViewNameOverride(tableName: String)
 }
