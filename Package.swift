@@ -9,11 +9,10 @@ let packageName = "PowerSync"
 // local build of the core extension.
 let localCoreExtension: String? = nil
 
-// Our target and dependency setup is different when a local Kotlin SDK is used. Without the local
-// SDK, we have no package dependency on Kotlin and download the XCFramework from Kotlin releases as
-// a binary target.
-// With a local SDK, we point to a `Package.swift` within the Kotlin SDK containing a target pointing
-// towards a local framework build
+// Our dependency setup is different when a local core extension is used. Without it, we depend on
+// the `powersync-sqlite-core-swift` package, which downloads the core extension XCFramework from
+// `powersync-sqlite-core` releases.
+// With a local build, we point to the `Package.swift` within the `powersync-sqlite-core` checkout.
 var conditionalDependencies: [Package.Dependency] = []
 var conditionalTargets: [Target] = []
 
