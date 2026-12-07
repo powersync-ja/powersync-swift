@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/powersync-ja/powersync-sqlite-core-swift.git",
       "state" : {
-        "revision" : "a41d0f52aa5fac82d12b842ce140ce206fbfcba3",
-        "version" : "0.5.4"
+        "revision" : "c5da24dc1ae927c816498366b6d52cf9d56ddf59",
+        "version" : "0.5.5"
       }
     },
     {
