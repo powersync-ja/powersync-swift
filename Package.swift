@@ -100,10 +100,6 @@ let package = Package(
             dependencies: [
                 .target(name: "PowerSync"),
             ],
-            resources: [
-                // The DevTools page: the standalone build of `@powersync/diagnostics-ui`.
-                .copy("Resources/ui")
-            ],
             swiftSettings: [
                 // The server exists only in debug builds of the app; release builds compile it out.
                 .define("POWERSYNC_DEVTOOLS", .when(configuration: .debug))

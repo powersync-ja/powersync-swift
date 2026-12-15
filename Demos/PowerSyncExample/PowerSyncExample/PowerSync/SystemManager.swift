@@ -36,7 +36,10 @@ final class SystemManager {
         )
         // PowerSync DevTools: prints a URL to open in a browser on this Mac, and an MCP endpoint.
         // Debug builds only; in a release build `start` returns nil.
-        Task { [db] in self.devTools = try? await PowerSyncDevTools.start(database: db) }
+        // POWERSYNC_DEVTOOLS_PAGE loads the DevTools page from another host, for example a local build.
+        let pageBaseURL = ProcessInfo.processInfo.environment["POWERSYNC_DEVTOOLS_PAGE"].flatMap(URL.init(string:))
+            ?? PowerSyncDevTools.defaultPageBaseURL
+        Task { [db] in self.devTools = try? await PowerSyncDevTools.start(database: db, pageBaseURL: pageBaseURL) }
     }
 
     @ObservationIgnored private var devTools: PowerSyncDevTools?

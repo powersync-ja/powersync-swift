@@ -17,12 +17,14 @@ struct DevToolsServerTests {
         _ path: String,
         method: String = "GET",
         body: [String: Any]? = nil,
-        token: String? = nil
+        token: String? = nil,
+        origin: String? = nil
     ) async throws -> (Int, Data) {
         let base = devTools.mcpURL.deletingLastPathComponent()
         var request = URLRequest(url: URL(string: path, relativeTo: base)!)
         request.httpMethod = method
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let origin { request.setValue(origin, forHTTPHeaderField: "Origin") }
         if let body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -41,11 +43,40 @@ struct DevToolsServerTests {
 
         let (pageStatus, page) = try await request(devTools, "/")
         #expect(pageStatus == 200)
-        #expect(String(decoding: page, as: UTF8.self).contains("<div id=\"app\">"))
+        let html = String(decoding: page, as: UTF8.self)
+        #expect(html.contains("<div id=\"app\">"))
+        #expect(html.contains("src=\"https://powersync-ja.github.io/powersync-js/devtools/v1/assets/devtools.js\""))
+        #expect(html.contains("href=\"https://powersync-ja.github.io/powersync-js/devtools/v1/assets/devtools.css\""))
+
+        let (missingStatus, _) = try await request(devTools, "assets/devtools.js")
+        #expect(missingStatus == 404)
 
         let (hostStatus, host) = try await request(devTools, "__powersync/host.json")
         #expect(hostStatus == 200)
         #expect(try json(host)["sdk"] as? String == "swift")
+    }
+
+    @Test func loadsThePageFromAnotherHost() async throws {
+        let devTools = try #require(
+            try await PowerSyncDevTools.start(
+                database: openDatabase(),
+                pageBaseURL: URL(string: "http://127.0.0.1:8790")!
+            )
+        )
+        defer { Task { await devTools.stop() } }
+
+        let (_, page) = try await request(devTools, "/")
+        #expect(String(decoding: page, as: UTF8.self).contains("src=\"http://127.0.0.1:8790/assets/devtools.js\""))
+    }
+
+    @Test func rejectsOtherWebsites() async throws {
+        let devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
+        defer { Task { await devTools.stop() } }
+
+        let (foreignStatus, _) = try await request(devTools, "__powersync/host.json", origin: "https://example.com")
+        #expect(foreignStatus == 403)
+        let (localStatus, _) = try await request(devTools, "__powersync/host.json", origin: "http://127.0.0.1:1234")
+        #expect(localStatus == 200)
     }
 
     @Test func rejectsRequestsWithoutTheToken() async throws {

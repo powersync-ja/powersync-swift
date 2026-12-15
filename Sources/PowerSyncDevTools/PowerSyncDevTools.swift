@@ -4,6 +4,10 @@ import PowerSync
 /// PowerSync DevTools for a running app: a small server on the device's loopback interface that
 /// serves the DevTools page and MCP tools for coding agents.
 ///
+/// The server serves a short HTML page that loads the page's script and stylesheet from
+/// ``defaultPageBaseURL``, the hosted build of `@powersync/diagnostics-ui`. The page has the
+/// server's own origin, so browsers neither block its calls to the app nor ask for permission.
+///
 /// ```swift
 /// let devTools = try await PowerSyncDevTools.start(database: db)
 /// ```
@@ -15,6 +19,9 @@ import PowerSync
 /// macOS app. The printed URL carries a random token that every request must present.
 public final class PowerSyncDevTools: Sendable {
     static let version = "0.0.1-prototype"
+
+    /// The hosted DevTools page for protocol version 1.
+    public static let defaultPageBaseURL = URL(string: "https://powersync-ja.github.io/powersync-js/devtools/v1/")!
 
     /// The DevTools page, including the token.
     public let url: URL
@@ -43,12 +50,20 @@ public final class PowerSyncDevTools: Sendable {
     #endif
 
     /// Starts DevTools for `database` and prints the page URL. `port` 0 picks a free port.
+    ///
+    /// `pageBaseURL` is where the page's `assets/devtools.js` and `assets/devtools.css` are hosted.
+    /// Change it only to test another build of the page.
+    ///
     /// Returns `nil` in release builds, and on platforms without a network listener (watchOS).
-    public static func start(database: any PowerSyncDatabaseProtocol, port: UInt16 = 0) async throws -> PowerSyncDevTools? {
+    public static func start(
+        database: any PowerSyncDatabaseProtocol,
+        port: UInt16 = 0,
+        pageBaseURL: URL = defaultPageBaseURL
+    ) async throws -> PowerSyncDevTools? {
         #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
         let token = randomToken()
         let agent = DevToolsAgent(database: database)
-        let router = Router(agent: agent, token: token)
+        let router = Router(agent: agent, token: token, page: shellPage(pageBaseURL: pageBaseURL))
         let server = try HTTPServer(port: port) { request, responder in
             await router.handle(request, responder)
         }
@@ -80,6 +95,31 @@ public final class PowerSyncDevTools: Sendable {
 }
 
 #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+/// The page the server serves at `/`: it loads the hosted script and stylesheet, and explains the
+/// problem when they cannot be loaded, for example without internet access.
+private func shellPage(pageBaseURL: URL) -> Data {
+    // A quote would end the HTML attributes and the script string below.
+    var base = pageBaseURL.absoluteString.replacingOccurrences(of: "'", with: "%27")
+    if !base.hasSuffix("/") { base += "/" }
+    let failure = "PowerSync DevTools could not load its page from \(base). DevTools needs internet access."
+    return Data("""
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>PowerSync DevTools</title>
+        <link rel="icon" href="\(base)powersync-icon.svg" />
+        <link rel="stylesheet" crossorigin href="\(base)assets/devtools.css" />
+        <script type="module" crossorigin src="\(base)assets/devtools.js" onerror="document.body.textContent = '\(failure)'"></script>
+      </head>
+      <body style="margin: 0">
+        <div id="app"></div>
+      </body>
+    </html>
+    """.utf8)
+}
+
 private func randomToken() -> String {
     var generator = SystemRandomNumberGenerator()
     return (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255, using: &generator)) }.joined()
@@ -89,6 +129,7 @@ private func randomToken() -> String {
 private struct Router: Sendable {
     let agent: DevToolsAgent
     let token: String
+    let page: Data
 
     func handle(_ request: HTTPRequest, _ responder: HTTPResponder) async {
         // Browsers send `Origin` on cross-origin requests; only loopback pages may call in.
@@ -120,8 +161,10 @@ private struct Router: Sendable {
             } else {
                 responder.send(status: 202, contentType: "application/json", body: Data())
             }
+        case ("GET", "/"), ("GET", "/index.html"):
+            responder.send(status: 200, contentType: "text/html; charset=utf-8", body: page)
         case ("GET", _):
-            serveFile(request.path, responder)
+            responder.send(status: 404, contentType: "text/plain", body: Data("Not found".utf8))
         default:
             responder.sendJSON(status: 405, .object(["error": "Method not allowed"]))
         }
@@ -166,29 +209,6 @@ private struct Router: Sendable {
 
     private func unauthorized(_ responder: HTTPResponder) {
         responder.sendJSON(status: 401, .object(["error": .object(["message": "Missing or wrong DevTools token"])]))
-    }
-
-    private func serveFile(_ path: String, _ responder: HTTPResponder) {
-        let relative = path == "/" ? "index.html" : String(path.dropFirst())
-        guard !relative.contains(".."),
-              let root = Bundle.module.url(forResource: "ui", withExtension: nil),
-              let data = try? Data(contentsOf: root.appendingPathComponent(relative))
-        else {
-            return responder.send(status: 404, contentType: "text/plain", body: Data("Not found".utf8))
-        }
-        responder.send(status: 200, contentType: Self.contentType(relative), body: data)
-    }
-
-    private static func contentType(_ path: String) -> String {
-        switch (path as NSString).pathExtension {
-        case "html": "text/html; charset=utf-8"
-        case "js": "text/javascript"
-        case "css": "text/css"
-        case "svg": "image/svg+xml"
-        case "json": "application/json"
-        case "woff2": "font/woff2"
-        default: "application/octet-stream"
-        }
     }
 
     private static func isLoopback(_ origin: String) -> Bool {
