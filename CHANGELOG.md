@@ -4,6 +4,22 @@
 
 - Fix a process abort (`freed pointer was not the last allocation`) when disconnecting while sync is running: the sync iteration's watchers are now plain `Task`s cancelled on exit instead of unnamed `async let` bindings ([#206](https://github.com/powersync-ja/powersync-swift/issues/206)).
 
+## 1.17.3
+
+- Update the PowerSync core extension to [0.5.5](https://github.com/powersync-ja/powersync-sqlite-core/releases/tag/v0.5.5).
+  Synced changes to existing rows are now applied as an `UPDATE` instead of a `DELETE` followed by an
+  `INSERT`, so they run `UPDATE` triggers on internal `ps_data__` tables and keep their rowid.
+
+## 1.17.2
+
+- Enable `PRAGMA recursive_triggers` on all connections, matching the other PowerSync SDKs.
+  `REPLACE` statements now run `DELETE` triggers for the rows they replace.
+- Managed tables (the `direct` table option) are now in [beta](https://docs.powersync.com/resources/feature-status).
+
+## 1.17.1
+
+- Fix `disconnect()` leaving connected and downloading set to true when a sync iteration is cancelled while processing a line ([#212](https://github.com/powersync-ja/powersync-swift/issues/212)).
+
 ## 1.17.0
 
 - Update PowerSync SQLite core extension to 0.5.4 ([release notes](https://github.com/powersync-ja/powersync-sqlite-core/releases/tag/v0.5.4)).
