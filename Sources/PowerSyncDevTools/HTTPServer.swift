@@ -76,9 +76,12 @@ final class EventStream: @unchecked Sendable {
         self.connection = connection
     }
 
-    func send(_ value: JsonValue) {
-        let line = "data: " + String(decoding: value.jsonData(), as: UTF8.self) + "\n\n"
-        connection.send(content: Data(line.utf8), completion: .contentProcessed { _ in })
+    /// Sends one event. `id` becomes the stream's last event id, which the browser sends back as
+    /// `Last-Event-ID` when it reconnects.
+    func send(_ value: JsonValue, id: Int? = nil) {
+        var message = id.map { "id: \($0)\n" } ?? ""
+        message += "data: " + String(decoding: value.jsonData(), as: UTF8.self) + "\n\n"
+        connection.send(content: Data(message.utf8), completion: .contentProcessed { _ in })
     }
 
     func close() {

@@ -52,13 +52,16 @@ let package = Package(
             // this additional product allows consumers to add it to their project, forcing dynamic linking.
             // Dynamic linking is particularly important for XCode previews.
             type: .dynamic,
-            targets: ["PowerSync"]
+            // PowerSyncDevTools is part of this framework, so it shares the app's copy of PowerSync.
+            // A separate static DevTools product would link a second copy and miss the app's database.
+            targets: ["PowerSync", "PowerSyncDevTools"]
         ),
         .library(
             name: "PowerSyncGRDB",
             targets: ["PowerSyncGRDB"]
         ),
         .library(
+            // With the static PowerSync product. Apps on PowerSyncDynamic import PowerSyncDevTools from it.
             name: "PowerSyncDevTools",
             targets: ["PowerSyncDevTools"]
         )

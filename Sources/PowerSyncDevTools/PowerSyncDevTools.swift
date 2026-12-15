@@ -150,7 +150,7 @@ private struct Router: Sendable {
             let stream = responder.startEventStream { [agent] in
                 Task { if let id = ids.id { await agent.unsubscribe(id) } }
             }
-            ids.id = await agent.subscribe(stream)
+            ids.id = await agent.subscribe(stream, lastLogSequence: request.header("last-event-id").flatMap { Int($0) })
         case ("POST", "/__mcp"):
             guard authorized(request) else { return unauthorized(responder) }
             guard let message = JsonValue.parse(request.body) else {

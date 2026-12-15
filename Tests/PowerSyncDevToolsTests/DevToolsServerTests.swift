@@ -79,6 +79,51 @@ struct DevToolsServerTests {
         #expect(localStatus == 200)
     }
 
+    @Test func replaysTheLast64LogLines() async throws {
+        let logger = DefaultLogger(minSeverity: .debug, writers: [])
+        let database = PowerSyncDatabase(
+            schema: Schema(tables: [Table(name: "todos", columns: [.text("description")])]),
+            dbFilename: ":memory:",
+            logger: logger
+        )
+        let devTools = try #require(try await PowerSyncDevTools.start(database: database))
+        defer { Task { await devTools.stop() } }
+
+        for line in 1...70 { logger.info("line \(line)", tag: "test") }
+        try await Task.sleep(for: .milliseconds(200))
+
+        // A new page gets the last 64 lines in one event, with the sequence of the last line as its id.
+        let (firstId, firstLines) = try await firstLogEvent(devTools, lastEventId: nil)
+        // The SDK logs too (for example when it opens a connection), so only the bounds are checked.
+        #expect(firstLines.count == 64)
+        #expect(firstLines.contains("[test] line 70"))
+        #expect(!firstLines.contains("[test] line 1"))
+
+        // A page that reconnects only gets the lines it missed.
+        logger.info("line 71", tag: "test")
+        try await Task.sleep(for: .milliseconds(200))
+        let (_, missedLines) = try await firstLogEvent(devTools, lastEventId: firstId)
+        #expect(missedLines.contains("[test] line 71"))
+        #expect(!missedLines.contains("[test] line 70"))
+    }
+
+    /// Opens the event stream and returns the first log event: its id and its messages.
+    private func firstLogEvent(_ devTools: PowerSyncDevTools, lastEventId: String?) async throws -> (String?, [String]) {
+        let base = devTools.mcpURL.deletingLastPathComponent()
+        var request = URLRequest(url: URL(string: "__powersync/events?token=\(devTools.token)", relativeTo: base)!)
+        if let lastEventId { request.setValue(lastEventId, forHTTPHeaderField: "Last-Event-ID") }
+        let (bytes, _) = try await URLSession.shared.bytes(for: request)
+        var eventId: String?
+        for try await line in bytes.lines {
+            if line.hasPrefix("id: ") { eventId = String(line.dropFirst(4)) }
+            guard line.hasPrefix("data: "), line.contains("\"newLogs\"") else { continue }
+            let event = try json(Data(line.dropFirst(6).utf8))
+            let messages = (event["payload"] as! [[String: Any]]).map { $0["message"] as! String }
+            return (eventId, messages)
+        }
+        return (nil, [])
+    }
+
     @Test func rejectsRequestsWithoutTheToken() async throws {
         let devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
         defer { Task { await devTools.stop() } }

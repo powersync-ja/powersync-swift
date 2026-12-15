@@ -13,6 +13,10 @@ actor DevToolsAgent {
     /// Per-bucket total operation counts from the core diagnostics events.
     private var bucketTargets: [String: Int] = [:]
     private var streamSubscriptions: [String: any SyncStreamSubscription] = [:]
+    /// The latest SDK log lines with their sequence numbers, replayed to new subscribers.
+    private var recentLogs: [(sequence: Int, record: JsonValue)] = []
+    private var nextLogSequence = 1
+    private static let recentLogLimit = 64
     private var tasks: [Task<Void, Never>] = []
     private var cleanups: [@Sendable () -> Void] = []
 
@@ -47,11 +51,17 @@ actor DevToolsAgent {
         cleanups.append(removeListener)
 
         if let logger = database.logger as? DefaultLogger {
-            let writer = LogCollector { [weak self] record in
-                Task { await self?.emit(type: "newLogs", payload: .array([record])) }
-            }
+            // One stream keeps the log lines in the order they were written.
+            let (records, continuation) = AsyncStream<JsonValue>.makeStream()
+            let writer = LogCollector { record in continuation.yield(record) }
             logger.addWriter(writer)
-            cleanups.append { logger.removeWriter(writer) }
+            cleanups.append {
+                logger.removeWriter(writer)
+                continuation.finish()
+            }
+            tasks.append(Task { [weak self] in
+                for await record in records { await self?.addLog(record) }
+            })
         }
     }
 
@@ -68,7 +78,11 @@ actor DevToolsAgent {
 
     // MARK: - Events
 
-    func subscribe(_ stream: EventStream) -> UUID {
+    /// Sends the latest snapshots and the recent log lines, then every new event.
+    ///
+    /// Log events carry their sequence number as the event id. A browser that reconnects sends the
+    /// last one it received (`lastLogSequence`), so it only gets the lines it missed.
+    func subscribe(_ stream: EventStream, lastLogSequence: Int? = nil) -> UUID {
         let id = UUID()
         subscribers[id] = stream
         for type in ["status", "streams", "buckets", "uploadQueue"] {
@@ -76,7 +90,20 @@ actor DevToolsAgent {
                 stream.send(.object(["type": .string(type), "payload": payload]))
             }
         }
+        let missed = recentLogs.filter { $0.sequence > (lastLogSequence ?? 0) }
+        if let last = missed.last {
+            stream.send(.object(["type": "newLogs", "payload": .array(missed.map(\.record))]), id: last.sequence)
+        }
         return id
+    }
+
+    private func addLog(_ record: JsonValue) {
+        let sequence = nextLogSequence
+        nextLogSequence += 1
+        recentLogs.append((sequence, record))
+        if recentLogs.count > Self.recentLogLimit { recentLogs.removeFirst() }
+        let event = JsonValue.object(["type": "newLogs", "payload": .array([record])])
+        for subscriber in subscribers.values { subscriber.send(event, id: sequence) }
     }
 
     func unsubscribe(_ id: UUID) {
@@ -252,8 +279,7 @@ actor DevToolsAgent {
         let subscription = stream.subscription
         return .object([
             "name": .string(subscription.name),
-            // The Swift SDK does not report a stream's priority yet.
-            "priority": .null,
+            "priority": stream.priority.map { .int(Int($0.priorityCode)) } ?? .null,
             "active": .bool(subscription.active),
             "autoSubscribed": .bool(subscription.isDefault),
             "explicitlySubscribed": .bool(subscription.hasExplicitSubscription),
