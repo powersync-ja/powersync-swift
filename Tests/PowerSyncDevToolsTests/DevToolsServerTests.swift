@@ -124,6 +124,48 @@ struct DevToolsServerTests {
         return (nil, [])
     }
 
+    @Test func usesAFixedToken() async throws {
+        let devTools = try #require(
+            try await PowerSyncDevTools.start(database: openDatabase(), token: "fixed-token_0123456789")
+        )
+        defer { Task { await devTools.stop() } }
+
+        #expect(devTools.token == "fixed-token_0123456789")
+        #expect(devTools.url.absoluteString.hasSuffix("#token=fixed-token_0123456789"))
+        let (status, _) = try await request(
+            devTools, "__powersync/rpc", method: "POST", body: ["method": "getSchema"], token: "fixed-token_0123456789"
+        )
+        #expect(status == 200)
+    }
+
+    @Test(arguments: ["short-token", "has spaces in the token", "has/slash/0123456789"])
+    func rejectsUnsafeTokens(_ token: String) async throws {
+        await #expect(throws: PowerSyncDevToolsError.self) {
+            _ = try await PowerSyncDevTools.start(database: openDatabase(), token: token)
+        }
+    }
+
+    @Test func stopsWhenReleased() async throws {
+        var devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
+        let hostURL = URL(string: "__powersync/host.json", relativeTo: devTools.mcpURL.deletingLastPathComponent())!
+        let (_, response) = try await URLSession.shared.data(from: hostURL)
+        #expect((response as! HTTPURLResponse).statusCode == 200)
+
+        devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
+        try await Task.sleep(for: .milliseconds(200))
+        // The port is closed. Without the deinit, the released server would keep the port open and
+        // never answer, so the request would time out instead.
+        var closedRequest = URLRequest(url: hostURL)
+        closedRequest.timeoutInterval = 5
+        do {
+            _ = try await URLSession.shared.data(for: closedRequest)
+            Issue.record("The released server still answered")
+        } catch let error as URLError {
+            #expect(error.code == .cannotConnectToHost)
+        }
+        await devTools.stop()
+    }
+
     @Test func rejectsRequestsWithoutTheToken() async throws {
         let devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
         defer { Task { await devTools.stop() } }

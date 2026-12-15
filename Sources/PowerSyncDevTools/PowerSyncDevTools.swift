@@ -1,6 +1,19 @@
 import Foundation
 import PowerSync
 
+/// Errors from ``PowerSyncDevTools/start(database:port:token:pageBaseURL:)``.
+public enum PowerSyncDevToolsError: Error, CustomStringConvertible {
+    /// The token is shorter than 16 characters or has characters other than letters, digits, `-`, `_`, `.` and `~`.
+    case invalidToken
+
+    public var description: String {
+        switch self {
+        case .invalidToken:
+            "The DevTools token needs at least 16 characters: letters, digits, '-', '_', '.' or '~'."
+        }
+    }
+}
+
 /// PowerSync DevTools for a running app: a small server on the device's loopback interface that
 /// serves the DevTools page and MCP tools for coding agents.
 ///
@@ -16,7 +29,8 @@ import PowerSync
 /// without it, and `start` returns `nil`.
 ///
 /// The page and MCP endpoint are reachable from the same machine only: the Mac for a simulator or a
-/// macOS app. The printed URL carries a random token that every request must present.
+/// macOS app. The printed URL carries a token that every request must present: random, unless the
+/// app passes its own.
 public final class PowerSyncDevTools: Sendable {
     static let version = "0.0.1-prototype"
 
@@ -40,6 +54,11 @@ public final class PowerSyncDevTools: Sendable {
         self.server = server
         self.agent = agent
     }
+    /// Stops the server when the app releases this object.
+    deinit {
+        server.stop()
+        Task { [agent] in await agent.stop() }
+    }
     #else
     // Never called: `start` returns nil when the server is compiled out.
     private init() {
@@ -51,6 +70,11 @@ public final class PowerSyncDevTools: Sendable {
 
     /// Starts DevTools for `database` and prints the page URL. `port` 0 picks a free port.
     ///
+    /// `token` is the secret that every request must send. By default it is random and changes on
+    /// every start. Pass a fixed token, for example from an environment variable of your Xcode
+    /// scheme, to keep a coding agent's MCP configuration working across restarts. It must have at
+    /// least 16 characters: letters, digits, `-`, `_`, `.` or `~`.
+    ///
     /// `pageBaseURL` is where the page's `assets/devtools.js` and `assets/devtools.css` are hosted.
     /// Change it only to test another build of the page.
     ///
@@ -58,10 +82,12 @@ public final class PowerSyncDevTools: Sendable {
     public static func start(
         database: any PowerSyncDatabaseProtocol,
         port: UInt16 = 0,
+        token: String? = nil,
         pageBaseURL: URL = defaultPageBaseURL
     ) async throws -> PowerSyncDevTools? {
         #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
-        let token = randomToken()
+        if let token, !isValidToken(token) { throw PowerSyncDevToolsError.invalidToken }
+        let token = token ?? randomToken()
         let agent = DevToolsAgent(database: database)
         let router = Router(agent: agent, token: token, page: shellPage(pageBaseURL: pageBaseURL))
         let server = try HTTPServer(port: port) { request, responder in
@@ -118,6 +144,12 @@ private func shellPage(pageBaseURL: URL) -> Data {
       </body>
     </html>
     """.utf8)
+}
+
+/// The token goes into the printed link and the event stream URL unchanged, so it must be URL-safe.
+private func isValidToken(_ token: String) -> Bool {
+    let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~")
+    return token.count >= 16 && token.allSatisfy(allowed.contains)
 }
 
 private func randomToken() -> String {

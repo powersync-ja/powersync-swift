@@ -39,7 +39,11 @@ final class SystemManager {
         // POWERSYNC_DEVTOOLS_PAGE loads the DevTools page from another host, for example a local build.
         let pageBaseURL = ProcessInfo.processInfo.environment["POWERSYNC_DEVTOOLS_PAGE"].flatMap(URL.init(string:))
             ?? PowerSyncDevTools.defaultPageBaseURL
-        Task { [db] in self.devTools = try? await PowerSyncDevTools.start(database: db, pageBaseURL: pageBaseURL) }
+        // POWERSYNC_DEVTOOLS_TOKEN keeps the same token across launches, so an agent's MCP setup keeps working.
+        let token = ProcessInfo.processInfo.environment["POWERSYNC_DEVTOOLS_TOKEN"]
+        Task { [db] in
+            self.devTools = try? await PowerSyncDevTools.start(database: db, token: token, pageBaseURL: pageBaseURL)
+        }
     }
 
     @ObservationIgnored private var devTools: PowerSyncDevTools?
