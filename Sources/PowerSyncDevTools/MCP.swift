@@ -1,6 +1,6 @@
 #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
 import Foundation
-import PowerSync
+@_spi(PowerSyncDevTools) import PowerSync
 
 /// The MCP tools: the same names and descriptions as the JS hosts (`tools.ts` in
 /// `@powersync/diagnostics`), with named arguments instead of devframe's positional ones.
@@ -84,7 +84,7 @@ enum MCPTools {
             return result(.object([
                 "protocolVersion": .string(version),
                 "capabilities": .object(["tools": .object([:])]),
-                "serverInfo": .object(["name": "powersync-devtools", "version": .string(PowerSyncDevTools.version)])
+                "serverInfo": .object(["name": "powersync-devtools", "version": .string(devToolsLibraryVersion)])
             ]))
         case "ping":
             return result(.object([:]))

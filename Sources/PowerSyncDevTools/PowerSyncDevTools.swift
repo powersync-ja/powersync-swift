@@ -32,8 +32,6 @@ public enum PowerSyncDevToolsError: Error, CustomStringConvertible {
 /// macOS app. The printed URL carries a token that every request must present: random, unless the
 /// app passes its own.
 public final class PowerSyncDevTools: Sendable {
-    static let version = "0.0.1-prototype"
-
     /// The hosted DevTools page for protocol version 1.
     public static let defaultPageBaseURL = URL(string: "https://powersync-ja.github.io/powersync-js/devtools/v1/")!
 

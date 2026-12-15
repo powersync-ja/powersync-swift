@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0 (unreleased)
+
+- Add PowerSync DevTools in the new `PowerSyncDevTools` product (also part of `PowerSyncDynamic`). Debug builds serve
+  DevTools from the app, and you open them in a browser on your Mac. Coding agents can use the same database through
+  MCP. Release builds leave the server out. See the [DevTools docs](https://docs.powersync.com/tools/devtools/swift).
+- `SyncStreamStatus` has a `priority`.
+
 ## 1.17.0
 
 - Update PowerSync SQLite core extension to 0.5.4 ([release notes](https://github.com/powersync-ja/powersync-sqlite-core/releases/tag/v0.5.4)).

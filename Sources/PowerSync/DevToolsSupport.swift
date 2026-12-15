@@ -1,5 +1,9 @@
 import Foundation
 
+/// The SDK version, which PowerSync DevTools report as their own version.
+@_spi(PowerSyncDevTools)
+public let devToolsLibraryVersion = libraryVersion
+
 /// What PowerSync DevTools read from a database beyond the public API. Visible only to modules that
 /// import PowerSync with `@_spi(PowerSyncDevTools)`.
 @_spi(PowerSyncDevTools)
