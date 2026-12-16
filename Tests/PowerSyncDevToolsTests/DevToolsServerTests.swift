@@ -162,17 +162,24 @@ struct DevToolsServerTests {
         #expect((response as! HTTPURLResponse).statusCode == 200)
 
         devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
-        try await Task.sleep(nanoseconds: 200_000_000)
-        // The port is closed. Without the deinit, the released server would keep the port open and
-        // never answer, so the request would time out instead.
-        var closedRequest = URLRequest(url: hostURL)
-        closedRequest.timeoutInterval = 5
-        do {
-            _ = try await URLSession.shared.data(for: closedRequest)
-            Issue.record("The released server still answered")
-        } catch let error as URLError {
-            #expect(error.code == .cannotConnectToHost)
+        // The released server closes its port, so requests are refused. Closing is asynchronous, so
+        // retry for a while. Without the deinit, the port stays open and requests only time out.
+        var refused = false
+        let deadline = Date().addingTimeInterval(15)
+        while !refused && Date() < deadline {
+            var closedRequest = URLRequest(url: hostURL)
+            closedRequest.timeoutInterval = 1
+            do {
+                _ = try await URLSession.shared.data(for: closedRequest)
+                Issue.record("The released server still answered")
+                break
+            } catch let error as URLError where error.code == .cannotConnectToHost {
+                refused = true
+            } catch {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
         }
+        #expect(refused)
         await devTools.stop()
     }
 
