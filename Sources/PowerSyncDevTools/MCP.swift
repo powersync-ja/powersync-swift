@@ -1,4 +1,4 @@
-#if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+#if POWERSYNC_DEVTOOLS && canImport(Network) && (!os(watchOS) || targetEnvironment(simulator))
 import Foundation
 @_spi(PowerSyncDevTools) import PowerSync
 

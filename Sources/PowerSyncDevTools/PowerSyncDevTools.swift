@@ -41,7 +41,7 @@ public final class PowerSyncDevTools: Sendable {
     public let mcpURL: URL
     public let token: String
 
-    #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+    #if POWERSYNC_DEVTOOLS && canImport(Network) && (!os(watchOS) || targetEnvironment(simulator))
     private let server: HTTPServer
     private let agent: DevToolsAgent
 
@@ -76,14 +76,15 @@ public final class PowerSyncDevTools: Sendable {
     /// `pageBaseURL` is where the page's `assets/devtools.js` and `assets/devtools.css` are hosted.
     /// Change it only to test another build of the page.
     ///
-    /// Returns `nil` in release builds, and on platforms without a network listener (watchOS).
+    /// Returns `nil` in release builds, and on an Apple Watch, which blocks the network listener that
+    /// the server needs. The watchOS simulator allows it, so DevTools work there.
     public static func start(
         database: any PowerSyncDatabaseProtocol,
         port: UInt16 = 0,
         token: String? = nil,
         pageBaseURL: URL = defaultPageBaseURL
     ) async throws -> PowerSyncDevTools? {
-        #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+        #if POWERSYNC_DEVTOOLS && canImport(Network) && (!os(watchOS) || targetEnvironment(simulator))
         if let token, !isValidToken(token) { throw PowerSyncDevToolsError.invalidToken }
         let token = token ?? randomToken()
         let agent = DevToolsAgent(database: database)
@@ -111,14 +112,14 @@ public final class PowerSyncDevTools: Sendable {
     }
 
     public func stop() async {
-        #if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+        #if POWERSYNC_DEVTOOLS && canImport(Network) && (!os(watchOS) || targetEnvironment(simulator))
         server.stop()
         await agent.stop()
         #endif
     }
 }
 
-#if POWERSYNC_DEVTOOLS && canImport(Network) && !os(watchOS)
+#if POWERSYNC_DEVTOOLS && canImport(Network) && (!os(watchOS) || targetEnvironment(simulator))
 /// The page the server serves at `/`: it loads the hosted script and stylesheet, and explains the
 /// problem when they cannot be loaded, for example without internet access.
 private func shellPage(pageBaseURL: URL) -> Data {

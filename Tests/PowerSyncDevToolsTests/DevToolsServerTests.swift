@@ -3,8 +3,8 @@ import PowerSync
 import PowerSyncDevTools
 import Testing
 
-#if os(watchOS)
-// watchOS blocks the low-level networking that the server needs, so DevTools are compiled out.
+#if os(watchOS) && !targetEnvironment(simulator)
+// An Apple Watch blocks the low-level networking that the server needs, so DevTools are compiled out.
 @Suite("DevTools server")
 struct DevToolsServerTests {
     @Test func isNotAvailable() async throws {
