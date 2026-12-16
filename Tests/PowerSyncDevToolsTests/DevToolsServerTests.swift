@@ -90,7 +90,7 @@ struct DevToolsServerTests {
         defer { Task { await devTools.stop() } }
 
         for line in 1...70 { logger.info("line \(line)", tag: "test") }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         // A new page gets the last 64 lines in one event, with the sequence of the last line as its id.
         let (firstId, firstLines) = try await firstLogEvent(devTools, lastEventId: nil)
@@ -101,7 +101,7 @@ struct DevToolsServerTests {
 
         // A page that reconnects only gets the lines it missed.
         logger.info("line 71", tag: "test")
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
         let (_, missedLines) = try await firstLogEvent(devTools, lastEventId: firstId)
         #expect(missedLines.contains("[test] line 71"))
         #expect(!missedLines.contains("[test] line 70"))
@@ -152,7 +152,7 @@ struct DevToolsServerTests {
         #expect((response as! HTTPURLResponse).statusCode == 200)
 
         devTools = try #require(try await PowerSyncDevTools.start(database: openDatabase()))
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
         // The port is closed. Without the deinit, the released server would keep the port open and
         // never answer, so the request would time out instead.
         var closedRequest = URLRequest(url: hostURL)

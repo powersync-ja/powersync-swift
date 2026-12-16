@@ -1,5 +1,5 @@
 {
-  "originHash" : "2fd80bc4034461040e03e7b196cc92f2594dac7dc2354c51bf90865529bdbba3",
+  "originHash" : "a593a707e896dd544256bbc8c6eb6fc0f9f7e4383952f115d215019a32408fda",
   "pins" : [
     {
       "identity" : "anycodable",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/powersync-ja/powersync-sqlite-core-swift.git",
       "state" : {
-        "revision" : "a41d0f52aa5fac82d12b842ce140ce206fbfcba3",
-        "version" : "0.5.4"
+        "revision" : "c5da24dc1ae927c816498366b6d52cf9d56ddf59",
+        "version" : "0.5.5"
       }
     },
     {
