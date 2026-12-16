@@ -134,7 +134,12 @@ final class SystemManager {
         )
         // Per-bucket download totals in PowerSync DevTools.
         options.diagnostics = true
-        try await db.connect(connector: connector, options: options)
+        try await db.connect(
+            endpoint: Secrets.powerSyncEndpoint,
+            authenticator: connector,
+            mutationUploader: connector.uploadData,
+            options: options
+        )
         try await attachments?.startSync()
         try await configureFts(db: db, schema: AppSchema)
     }
