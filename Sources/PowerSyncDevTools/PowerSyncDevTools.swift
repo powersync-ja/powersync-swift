@@ -3,13 +3,13 @@ import PowerSync
 
 /// Errors from ``PowerSyncDevTools/start(database:port:token:pageBaseURL:)``.
 public enum PowerSyncDevToolsError: Error, CustomStringConvertible {
-    /// The token is shorter than 16 characters or has characters other than letters, digits, `-`, `_`, `.` and `~`.
+    /// The token is shorter than 16 characters, or has characters other than ASCII letters and digits.
     case invalidToken
 
     public var description: String {
         switch self {
         case .invalidToken:
-            "The DevTools token needs at least 16 characters: letters, digits, '-', '_', '.' or '~'."
+            "The DevTools token needs at least 16 letters and digits."
         }
     }
 }
@@ -71,7 +71,7 @@ public final class PowerSyncDevTools: Sendable {
     /// `token` is the secret that every request must send. By default it is random and changes on
     /// every start. Pass a fixed token, for example from an environment variable of your Xcode
     /// scheme, to keep a coding agent's MCP configuration working across restarts. It must have at
-    /// least 16 characters: letters, digits, `-`, `_`, `.` or `~`.
+    /// least 16 letters and digits.
     ///
     /// `pageBaseURL` is where the page's `assets/devtools.js` and `assets/devtools.css` are hosted.
     /// Change it only to test another build of the page.
@@ -146,8 +146,7 @@ private func shellPage(pageBaseURL: URL) -> Data {
 
 /// The token goes into the printed link and the event stream URL unchanged, so it must be URL-safe.
 private func isValidToken(_ token: String) -> Bool {
-    let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~")
-    return token.count >= 16 && token.allSatisfy(allowed.contains)
+    token.count >= 16 && token.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
 }
 
 private func randomToken() -> String {

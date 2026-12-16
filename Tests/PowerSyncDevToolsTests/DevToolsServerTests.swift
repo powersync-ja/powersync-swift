@@ -3,6 +3,16 @@ import PowerSync
 import PowerSyncDevTools
 import Testing
 
+#if os(watchOS)
+// watchOS blocks the low-level networking that the server needs, so DevTools are compiled out.
+@Suite("DevTools server")
+struct DevToolsServerTests {
+    @Test func isNotAvailable() async throws {
+        let database = PowerSyncDatabase(schema: Schema(tables: []), dbFilename: ":memory:")
+        #expect(try await PowerSyncDevTools.start(database: database) == nil)
+    }
+}
+#else
 @Suite("DevTools server")
 struct DevToolsServerTests {
     private func openDatabase() -> PowerSyncDatabaseProtocol {
@@ -126,19 +136,19 @@ struct DevToolsServerTests {
 
     @Test func usesAFixedToken() async throws {
         let devTools = try #require(
-            try await PowerSyncDevTools.start(database: openDatabase(), token: "fixed-token_0123456789")
+            try await PowerSyncDevTools.start(database: openDatabase(), token: "fixedToken0123456789")
         )
         defer { Task { await devTools.stop() } }
 
-        #expect(devTools.token == "fixed-token_0123456789")
-        #expect(devTools.url.absoluteString.hasSuffix("#token=fixed-token_0123456789"))
+        #expect(devTools.token == "fixedToken0123456789")
+        #expect(devTools.url.absoluteString.hasSuffix("#token=fixedToken0123456789"))
         let (status, _) = try await request(
-            devTools, "__powersync/rpc", method: "POST", body: ["method": "getSchema"], token: "fixed-token_0123456789"
+            devTools, "__powersync/rpc", method: "POST", body: ["method": "getSchema"], token: "fixedToken0123456789"
         )
         #expect(status == 200)
     }
 
-    @Test(arguments: ["short-token", "has spaces in the token", "has/slash/0123456789"])
+    @Test(arguments: ["shorttoken", "has spaces in the token", "has-dash-0123456789", "hasénonascii0123456789"])
     func rejectsUnsafeTokens(_ token: String) async throws {
         await #expect(throws: PowerSyncDevToolsError.self) {
             _ = try await PowerSyncDevTools.start(database: openDatabase(), token: token)
@@ -235,3 +245,4 @@ struct DevToolsServerTests {
         #expect(content.contains("[[2]]"))
     }
 }
+#endif
