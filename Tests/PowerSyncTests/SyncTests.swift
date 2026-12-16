@@ -43,6 +43,7 @@ class InMemorySyncIntegrationTests {
         #expect(priority.lastSyncedAt?.timeIntervalSince1970 == TimeInterval(1_740_823_200))
         #expect(stream.subscription.lastSyncedAt == TimeInterval(1_740_823_200))
         #expect(stream.subscription.expiresAt == TimeInterval(1_740_826_800))
+        #expect(stream.priority == .fullSyncPriority)
     }
 
     @Test func decodesInternalLastAppliedCheckpointRequestIdOnSyncStatus() throws {

@@ -75,17 +75,21 @@ public struct SyncStreamStatus: Sendable {
     public let progress: ProgressWithOperations?
     /// The ``SyncSubscriptionDescription`` providing information about the subscription.
     public let subscription: SyncSubscriptionDescription
+    /// The priority this stream syncs with, if the sync service has reported one.
+    public let priority: BucketPriority?
     
-    enum CodingKeys: CodingKey { case progress }
+    enum CodingKeys: CodingKey { case progress, priority }
     
-    init(subscription: SyncSubscriptionDescription, progress: ProgressWithOperations? = nil) {
+    init(subscription: SyncSubscriptionDescription, progress: ProgressWithOperations? = nil, priority: BucketPriority? = nil) {
         self.subscription = subscription
         self.progress = progress
+        self.priority = priority
     }
     
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.progress = try container.decode(ProgressCounters.self, forKey: .progress)
+        self.priority = try container.decodeIfPresent(Int32.self, forKey: .priority).map(BucketPriority.init)
         
         // Parse from same decoder (it's [flatten]ed in Rust)
         self.subscription = try SyncSubscriptionDescription(from: decoder)

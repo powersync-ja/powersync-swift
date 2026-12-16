@@ -1,5 +1,6 @@
 import Foundation
 import PowerSync
+import PowerSyncDevTools
 
 func getAttachmentsDirectoryPath() throws -> String {
     guard let documentsURL = FileManager.default.urls(
@@ -33,7 +34,19 @@ final class SystemManager {
             db: db,
             connector: connector
         )
+        // PowerSync DevTools: prints a URL to open in a browser on this Mac, and an MCP endpoint.
+        // Debug builds only; in a release build `start` returns nil.
+        // POWERSYNC_DEVTOOLS_PAGE loads the DevTools page from another host, for example a local build.
+        let pageBaseURL = ProcessInfo.processInfo.environment["POWERSYNC_DEVTOOLS_PAGE"].flatMap(URL.init(string:))
+            ?? PowerSyncDevTools.defaultPageBaseURL
+        // POWERSYNC_DEVTOOLS_TOKEN keeps the same token across launches, so an agent's MCP setup keeps working.
+        let token = ProcessInfo.processInfo.environment["POWERSYNC_DEVTOOLS_TOKEN"]
+        Task { [db] in
+            self.devTools = try? await PowerSyncDevTools.start(database: db, token: token, pageBaseURL: pageBaseURL)
+        }
     }
+
+    @ObservationIgnored private var devTools: PowerSyncDevTools?
 
     /// Creates an AttachmentQueue if a Supabase Storage bucket has been specified in the config
     private static func createAttachmentQueue(
@@ -107,22 +120,25 @@ final class SystemManager {
         config.httpAdditionalHeaders = ["x-my-custom-header": "example"]
         let session = URLSession(configuration: config)
 
+        var options = ConnectOptions(
+            clientConfiguration: SyncClientConfiguration(
+                requestLogger: SyncRequestLoggerConfiguration(
+                    requestLevel: .headers
+                ) { message in
+                    self.db.logger.debug(message, tag: "SyncRequest")
+                },
+                urlSession: session
+            ),
+            // This enables the requestCheckpoint method
+            checkpointMode: .requests()
+        )
+        // Per-bucket download totals in PowerSync DevTools.
+        options.diagnostics = true
         try await db.connect(
             endpoint: Secrets.powerSyncEndpoint,
             authenticator: connector,
             mutationUploader: connector.uploadData,
-            options: ConnectOptions(
-                clientConfiguration: SyncClientConfiguration(
-                    requestLogger: SyncRequestLoggerConfiguration(
-                        requestLevel: .headers
-                    ) { message in
-                        self.db.logger.debug(message, tag: "SyncRequest")
-                    },
-                    urlSession: session
-                ),
-                // This enables the requestCheckpoint method
-                checkpointMode: .requests()
-            )
+            options: options
         )
         try await attachments?.startSync()
         try await configureFts(db: db, schema: AppSchema)
